@@ -1,0 +1,93 @@
+---
+- name: Déployer deux VMs Ubuntu 22.04 depuis template et installation de services
+  hosts: proxmox
+  gather_facts: no
+  collections: 
+    - community.general 
+
+  vars: 
+  proxmox_api_host: "192.168.1.126"
+  proxmox_api_user: "root"
+  proxmox_api_password: "Jeanpaul2432@"
+  proxmox_node: "pve"
+  template_id: 9000
+  vm_config: 
+    - {id: 101, name:"webserver", ip: "192.168.1.101/24",role: "web" }
+    - {id: 102, name:"dbserver", ip: "192.168.1.102/24",role: "db"}
+
+  tasks:
+    - name: Cloner les VM depuis le template
+      community.general.proxmox_Kvm:
+        api_host: "{{ proxmox_api_host }}"
+        api_user: "{{ proxmox_api_user }}"
+        api_password: "{{ proxmox_api_password }}"
+        node: "{{ proxmox_node }}"
+        vmid: "{{ item.id }}"
+        name: "{{ item.name }}"
+        clone: "{{ template_id }}"
+        full: true
+        state: present
+      loop: "{{vm_config}}"
+
+    - name: Configurer Cloud Init (user,mdp,SSH, IP)
+      community.general.proxmox_Kvm: 
+        api_host: "{{ proxmox_api_host }}"
+        api_user: "{{ proxmox_api_user }}"
+        api_password: "{{ proxmox_api_password }}"
+        node: "{{ proxmox_node }}"
+        vmid: "{{ item.id }}"
+        ciuser: "admin"
+        cipassword: "admin2432@"
+        sshkeys: "{{ lookup('file', '/home/user_ansible/.ssh/id_rsa.pub') }}"
+        ipconfig:
+          ipconfig0: "ip={{ item.ip}}, gw=192.168.1.254"
+        update: true
+      loop: "{{ vm_config}}"
+
+    - name: Démarrer les VM
+      community.general.proxmox_Kvm:
+        api_host: "{{ proxmox_api_host }}"
+        api_user: "{{proxmox_api_user }}"
+        api_password: "{{ proxmox_api_password }}"
+        node: "{{ proxmox_node }}"  
+        vmid: "{{ item.id}}"
+        state: started
+        loop: "{{ vm_config }}"
+- name: Installer Apache + PHP sur la VM web
+  hosts: webserver
+  become: yes
+  tasks:
+    - name: Installer Apache et PHP
+      apt:
+        name:
+          - apache2
+          - libaapche2-mod-php 
+          - php
+          - php-mysql 
+        state: present
+
+    - name: Activer et Démarrer Apache
+      service:
+        name: apache2
+        state: started
+        enabled: yes
+
+- name: Installer MariaDB sur la VM DB 
+  hosts: dbserver
+  become: yes  
+  tasks:
+    - name: Mettre à jours les paquets
+      apt:
+        update_cache: yes
+        upgrade: dist
+
+    - name: Installer MariaDB serveur
+      apt:
+        name: mariadb-server 
+        state: present
+
+    - name: Activer et démarrer MariaDB
+      service: 
+        name: mariadb
+        state: started
+        enabled: yes

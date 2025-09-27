@@ -1,0 +1,18 @@
+all:
+  hosts:
+    proxmox:
+      ansible_host: 192.168.1.126 # IP du serveur proxmox
+      ansible_user: root #utilisateur pour se connecter à SSH proxmox
+
+
+  webserver:
+    ansible_host: 192.168.1.101 # IP future de la VM web
+    ansible_user: admin # utilisateur cloud-Init de la VM
+    ansible_ssh_private_key_file: /home/user-ansible/.ssh/id_rsa
+
+
+  dbserver:
+    ansible_host: 192.168.1.102 # IP future de la VM web
+    ansible_user: admin # utilisateur cloud-Init de la VM
+    ansible_ssh_private_key_file: /home/user-ansible/.ssh/id_rsa
+
